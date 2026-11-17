@@ -31,6 +31,12 @@
 - The OpenAI client MUST be created once, when ai_service.py is first imported, and reused — not created inside a route or on every request.
 - The extraction MUST use a Pydantic model as the response format, so that the provider enforces the shape of the answer. The code MUST NOT inspect the model's reply with split(), a regular expression, or json.loads().
 - The request MUST use temperature 0.1 or lower.
+- GitHub repository README fetching MUST live in github_service.py beside app.py and use requests with a finite timeout.
+- GitHub imports MUST accept public GitHub repository URLs only, reject other hosts, and cap README content at 12,000 characters before sending it to the AI provider.
+- GitHub import state MUST be stored in an expiring in-memory session managed by ai_service.py; sessions MUST expire after 30 minutes.
+- The GitHub import API MUST use POST /api/github/import to fetch and stage a README, POST /api/github/draft to generate a draft for that session, and POST /api/github/save to persist the reviewed draft.
+- A missing README or expired session MUST return 404, invalid repository input MUST return 400, an AI refusal MUST return 422, and GitHub or AI provider failures MUST return 503.
+- GitHub import MUST NOT add any package beyond Flask, Flask-SQLAlchemy, openai, python-dotenv, requests, Pydantic (required by the structured AI response), and the standard library.
 
 ## 3. UI Content & Interface Contract
 - Hero header: my full name "Kurt Schillinger", the subtitle "Software Engineering Student", and this bio: "Passionate about software development and web applications. Currently building hands-on projects and exploring modern developer tools."
@@ -65,6 +71,8 @@
 - Notes shorter than 20 characters MUST be rejected with status code 400 before any request is sent to the provider.
 - A successful smart create MUST return the new project as JSON with status code 201.
 - If the model refuses the request, the route MUST return 422. If the provider cannot be reached, the route MUST return 503.
+- A GitHub import form MUST allow entry of a public repository URL and show an editable draft with title, summary, and technologies before saving.
+- Saving a GitHub draft MUST add it to the existing projects table and attach the seeded author; it MUST NOT save a draft before an AI draft has been created for its session.
 
 ## 4. Acceptance Checklist
 - [ ] Starting the server creates instance/portfolio.db, and the page shows the projects that were in projects_seed.json.
@@ -89,3 +97,8 @@
 - [ ] /api/projects shows the new project with all three fields filled in.
 - [ ] Notes shorter than 20 characters come back as 400, and nothing is sent to the provider.
 - [ ] Deleting instance/portfolio.db and restarting rebuilds the table with the new columns.
+- [ ] Importing a public GitHub repository fetches its README, capped at 12,000 characters.
+- [ ] Invalid/non-GitHub repository URLs are rejected, and GitHub fetch failures return a clear JSON error.
+- [ ] The generated GitHub draft can be edited before saving, and the saved project appears in the database with its author.
+- [ ] Duplicate GitHub draft titles return 400 without crashing or discarding the draft session.
+- [ ] A GitHub import session without an AI draft cannot be saved, and expired sessions are rejected.
