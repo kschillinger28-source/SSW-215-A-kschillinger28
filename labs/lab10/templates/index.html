@@ -111,6 +111,22 @@
                 type="text"
                 maxlength="200"
               />
+              <label class="filter-label" for="github-draft-feedback">Feedback</label>
+              <textarea
+                class="filter-input"
+                id="github-draft-feedback"
+                name="feedback"
+                rows="3"
+                placeholder="Describe what you'd like to change..."
+              ></textarea>
+              <div class="projects__add-controls">
+                <button class="button button--primary" id="github-refine-button" type="button">
+                  Send feedback
+                </button>
+                <button class="button button--primary" id="github-refine-blind-button" type="button">
+                  Refine without history
+                </button>
+              </div>
               <button class="button button--primary" id="github-save-button" type="submit">
                 Save project
               </button>

@@ -9,11 +9,13 @@ from ai_service import (
     AIProviderError,
     AIRefusalError,
     GitHubSessionNotFound,
+    ProjectExtraction,
     create_github_project_draft,
     create_github_session,
     delete_github_session,
     extract_project_from_notes,
     get_github_session,
+    refine_github_project_draft,
 )
 from github_service import (
     GitHubReadmeNotFound,
@@ -232,6 +234,73 @@ def create_github_draft():
         "session_id": session_id,
         "draft": draft.model_dump(),
     }), 200
+
+
+def _refine_github_draft(include_history):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A project draft and feedback are required."}), 400
+
+    session_id = data.get("session_id")
+    feedback = data.get("feedback")
+    if not isinstance(session_id, str) or not session_id:
+        return jsonify({"error": "An import session is required."}), 400
+    if not isinstance(feedback, str) or not feedback.strip():
+        return jsonify({"error": "Feedback must not be empty."}), 400
+
+    session = get_github_session(session_id)
+    if session is None:
+        return jsonify({"error": "The import session expired. Import the repository again."}), 404
+    if session.draft is None:
+        return jsonify({"error": "Create a draft before refining it."}), 400
+
+    title = data.get("title", session.draft.title)
+    summary = data.get("summary", session.draft.summary)
+    technologies = data.get("technologies", session.draft.technologies)
+    if isinstance(technologies, str):
+        technologies = [item.strip() for item in technologies.split(",") if item.strip()]
+    if (
+        not isinstance(title, str)
+        or not isinstance(summary, str)
+        or not isinstance(technologies, list)
+        or not all(isinstance(item, str) for item in technologies)
+    ):
+        return jsonify({"error": "The project draft fields are invalid."}), 400
+
+    try:
+        current_draft = ProjectExtraction(
+            title=title.strip(),
+            summary=summary.strip(),
+            technologies=technologies,
+        )
+    except ValueError:
+        return jsonify({"error": "The project draft fields are invalid."}), 400
+
+    try:
+        draft = refine_github_project_draft(
+            session_id,
+            feedback.strip(),
+            current_draft,
+            include_history=include_history,
+        )
+    except GitHubSessionNotFound as error:
+        return jsonify({"error": str(error)}), 404
+    except AIRefusalError as error:
+        return jsonify({"error": str(error)}), 422
+    except AIProviderError as error:
+        return jsonify({"error": str(error)}), 503
+
+    return jsonify({"session_id": session_id, "draft": draft.model_dump()}), 200
+
+
+@app.route('/api/projects/git-refine', methods=['POST'])
+def refine_github_draft():
+    return _refine_github_draft(include_history=True)
+
+
+@app.route('/api/projects/git-refine-blind', methods=['POST'])
+def refine_github_draft_blind():
+    return _refine_github_draft(include_history=False)
 
 
 @app.post("/api/github/save")
