@@ -2,3 +2,4 @@ __pycache__/
 instance/
 *.db
 .DS_Store
+.pytest_cache/

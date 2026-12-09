@@ -1,0 +1,8 @@
+flask
+Flask-SQLAlchemy
+openai
+python-dotenv
+pydantic
+requests==2.34.2
+waitress
+waitress
